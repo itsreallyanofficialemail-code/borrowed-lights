@@ -41,5 +41,5 @@ Cloudflare then puts the new version online by itself.
 
 - Heroes, monsters, castle and graveyard: Kay Lousberg (KayKit), CC0
 - Icons: Phosphor Icons, MIT
-- Sparks: Kenney, CC0
-- Lettering: Outfit by the Outfit Project Authors, OFL 1.1
+- Buttons, boxes, stars and sparks: Kenney, CC0
+- Lettering: Bricolage Grotesque by the Bricolage Grotesque Project Authors, OFL 1.1

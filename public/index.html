@@ -5,12 +5,13 @@
 <base href="/">
 <title>Borrowed Light</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<link rel="preload" href="fonts/outfit.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/bricolage-big.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-@font-face{font-family:Outfit;src:url(fonts/outfit.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Bricolage;src:url(fonts/bricolage.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:"Bricolage Big";src:url(fonts/bricolage-big.woff2) format("woff2");font-weight:800;font-display:swap}
 :root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;overflow:hidden;background:#171330;color:#f8f6ff;font:500 16px/1.4 Outfit,"Avenir Next","Segoe UI",system-ui,sans-serif;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#2e44ff;color:#f8f6ff;font:500 16px/1.4 Bricolage,"Avenir Next","Segoe UI",system-ui,sans-serif;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block}
 [hidden]{display:none!important}
 /* What people see is painted on the canvas by ui.js. These stay in place, see-through, for fingers, keys and screen readers. */
@@ -18,8 +19,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#171330;color:#f8f6ff;
 #skin :is(h1,h2,h3,p,span,b,label,kbd,i){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
 #skin button{position:fixed;left:-999px;background:none;border:0;padding:0;font-size:1px;overflow:hidden;cursor:pointer;outline:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #skin #pad button{touch-action:none}
-#skin input{position:fixed;left:-999px;background:none;border:0;outline:0;color:#f8f6ff;caret-color:#ffc65c;font:600 18px Outfit,"Avenir Next","Segoe UI",system-ui,sans-serif;padding:0 16px;user-select:text;-webkit-user-select:text;touch-action:manipulation}
-#skin input::placeholder{color:#f8f6ff80}
+#skin input{position:fixed;left:-999px;background:none;border:0;outline:0;color:#0b0b0c;caret-color:#2e44ff;font:700 18px Bricolage,"Avenir Next","Segoe UI",system-ui,sans-serif;padding:0 14px;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+#skin input::placeholder{color:#0b0b0c70}
 </style>
 </head>
 <body>
