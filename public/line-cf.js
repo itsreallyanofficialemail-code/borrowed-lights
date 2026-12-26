@@ -23,6 +23,22 @@
     return j;
   }
 
+  // ---- the party in the web address ----
+  // borrowed-lights.pages.dev/friday+team is the party "friday team". Names that are something else on this host, or that
+  // an address can't carry safely, go as /?party=... instead. Pages answers every such address with the game itself.
+  const TAKEN = /^(health|api|art|fonts|index|404|cdn-cgi|_.*)$/, whole = s => { try { return encodeURIComponent(s); } catch (e) { return ''; } };
+  const tidy = s => String(s).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 24).replace(/[\ud800-\udbff]$/, '').trim().toLowerCase(), enc = s => whole(s).replace(/%20/g, '+').replace(/[!'()*.]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+  const plainly = c => !TAKEN.test(c) && !/[\/\\.%?#+]/.test(c), dec = s => { try { return tidy(decodeURIComponent(s.replace(/\+/g, ' '))); } catch (e) { return ''; } };
+  BL.place = {
+    // The party this address names, or ''.
+    read(at) { const q = /[?&]party=([^&]*)/.exec(at.search || ''), p = /^\/([^/]+)\/?$/.exec(at.pathname || ''); if (q) return dec(q[1]); const c = p ? dec(p[1]) : ''; return plainly(c) ? c : ''; },
+    path(code) { const c = tidy(code || ''); return !c || !enc(c) ? '/' : (plainly(c) ? '/' : '/?party=') + enc(c); },
+    party() { return root.location ? this.read(root.location) : ''; },
+    link(code) { return root.location.origin + this.path(code); },
+    show(code) { const c = tidy(code); return root.location.host + (plainly(c) ? '/' : '/?party=') + c.replace(/ /g, '+'); }, // the same, easier to read
+    set(code) { try { root.history.replaceState(null, '', this.path(code)); } catch (e) { /* the address stays as it is */ } }
+  };
+
   let told = 0; // when we last said that someone can't be reached
   BL.link = (code, line, near) => {
     const since = new Map(), left = new Map(); if (!line.id) BL.why = AWAY;

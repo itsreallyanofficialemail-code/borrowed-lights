@@ -5,16 +5,19 @@
   const BL = root.BL = root.BL || {};
   const Ctx = root.AudioContext || root.webkitAudioContext;
   const hz = n => 440 * Math.pow(2, (n - 69) / 12); // midi note to frequency
-  let ac = null, master, sfx, tune, room, hiss, song = null, timer = null, want = null, lastPlay = {};
+  let ac = null, ear = null, heard = null, said = false, master, sfx, tune, room, hiss, song = null, timer = null, want = null, lastPlay = {};
 
   // ---- the machine ----
   function build() {
     ac = new Ctx();
     master = ac.createGain(); master.gain.value = Audio.muted ? 0 : .8;
     const soft = ac.createDynamicsCompressor(); soft.threshold.value = -16; soft.ratio.value = 5; soft.attack.value = .006; soft.release.value = .2;
-    master.connect(soft); soft.connect(ac.destination);
-    sfx = ac.createGain(); sfx.gain.value = .85; sfx.connect(master);
-    tune = ac.createGain(); tune.gain.value = .5; tune.connect(master);
+    // lifted to the level of other games and videos, with a stop at the top so that nothing ever crackles (test/loud.js measures it)
+    const lift = ac.createGain(); lift.gain.value = 3.6; const top = ac.createDynamicsCompressor(); top.threshold.value = -5; top.knee.value = 3; top.ratio.value = 20; top.attack.value = .001; top.release.value = .12; const out = ac.createGain(); out.gain.value = .74;
+    master.connect(soft); soft.connect(lift); lift.connect(top); top.connect(out); out.connect(ac.destination);
+    if (ac.createAnalyser) { ear = ac.createAnalyser(); ear.fftSize = 2048; heard = new Float32Array(2048); out.connect(ear); }
+    sfx = ac.createGain(); sfx.gain.value = 1.1; sfx.connect(master);
+    tune = ac.createGain(); tune.gain.value = .56; tune.connect(master);
     // a small stone room: two seconds of fading noise
     const len = Math.floor(ac.sampleRate * 1.9), ir = ac.createBuffer(2, len, ac.sampleRate);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let last = 0; for (let i = 0; i < len; i++) { const k = 1 - i / len; last += ((Math.random() * 2 - 1) - last) * (.12 + .5 * k); d[i] = last * k * k * k; } }
@@ -22,6 +25,7 @@
     const n = Math.floor(ac.sampleRate * 2); hiss = ac.createBuffer(1, n, ac.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     if (root.document && root.document.addEventListener) root.document.addEventListener('visibilitychange', () => { try { if (root.document.hidden) ac.suspend(); else ac.resume(); } catch (e) { /* closed */ } });
   }
+  const oops = e => { if (!said) { said = true; if (root.console) console.warn('Sound trouble:', e); } }; // once, for whoever looks
   const ready = () => ac && ac.state !== 'closed';
 
   // One voice. o: {type, vol, a (attack), to (slide to), lp (lowpass), wet (room)}
@@ -122,7 +126,7 @@
     muted: false,
     unlock() { // call from a tap or a key; safe to call again and again
       if (!Ctx) return;
-      try { if (!ac) build(); if (ac.state !== 'running' && ac.resume) { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); } if (want !== null && !song) begin(want); } catch (e) { /* blocked: stay silent */ }
+      try { if (!ac) build(); if (ac.state !== 'running' && ac.resume) { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); } if (want !== null && !song) begin(want); } catch (e) { oops(e); }
     },
     play(ev) {
       if (!ready() || ac.state !== 'running' || Audio.muted || !ev || !Object.prototype.hasOwnProperty.call(SOUND, ev.k)) return;
@@ -130,10 +134,15 @@
       if (t - (lastPlay[key] || -1) < (mine ? .04 : .09)) return; lastPlay[key] = t; // eight friends landing at once is one thump
       try { SOUND[ev.k](t + .001, ev.mine ? 1 : shared ? .8 : .32, sfx, ev); } catch (e) { /* skip it */ }
     },
-    ui(name) { if (!ready() || ac.state !== 'running' || Audio.muted || !UI[name]) return; try { UI[name](ac.currentTime + .001, sfx); } catch (e) { /* skip it */ } },
+    ui(name) {
+      if (!ready() || Audio.muted || !UI[name]) return; const go = () => { try { UI[name](ac.currentTime + .001, sfx); } catch (e) { oops(e); } };
+      if (ac.state === 'running') go(); else if (ac.resume) { const p = ac.resume(); if (p && p.then) p.then(go, () => {}); } // the very first click counts too
+    },
+    // What is coming out right now, 0 to 1; -1 while the browser holds sound back.
+    level() { if (!Ctx) return -1; if (!ac || ac.state !== 'running') return -1; if (!ear) return 0; ear.getFloatTimeDomainData(heard); let s = 0; for (const v of heard) s += v * v; return Math.max(0, Math.min(1, (10 * Math.log10(s / heard.length + 1e-9) + 50) / 40)); },
     music(world) { // 0..4, or null for silence. Remembered until the first tap unlocks sound
       const w = world === null || world === undefined ? null : Math.max(0, Math.min(4, world | 0)); want = w; if (!ready()) return;
-      try { if (song && song.world === w) return; end(); if (w !== null) begin(w); } catch (e) { /* stay silent */ }
+      try { if (song && song.world === w) return; end(); if (w !== null) begin(w); } catch (e) { oops(e); }
     },
     setMuted(b) { Audio.muted = !!b; if (ready()) try { master.gain.setTargetAtTime(b ? 0 : .8, ac.currentTime, .05); } catch (e) { /* stay silent */ } }
   };

@@ -21,6 +21,10 @@ git clone https://github.com/itsreallyanofficialemail-code/borrowed-lights.git
 
 A project connected to Git can't be switched to uploading a zip later.
 
+## Party links
+
+The address of a party is your site's address, a slash and the party's name. Opening it leads into that party. Don't add a `404.html`: without one, Cloudflare Pages answers these addresses with the game.
+
 ## Every change after that
 
 Change the files in `public/`, then:

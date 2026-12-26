@@ -33,6 +33,20 @@
   $('name').value = store.get('name', ''); $('party').value = store.get('party', 'main');
   $('name').addEventListener('input', () => store.set('name', $('name').value));
   $('party').addEventListener('input', () => store.set('party', $('party').value));
+  // On the website the address names the party, so a link brings friends straight in. The page on Claude has no BL.place.
+  const place = BL.place, invited = place ? place.party() : '', playText = () => invited && $('party').value.trim().toLowerCase() === invited ? 'Join the party' : 'Play with friends', NOTE = $('tnote').textContent;
+  const welcome = () => { const y = playText() !== 'Play with friends'; $('play').textContent = playText(); $('tnote').textContent = y ? 'You\'re invited to the party "' + invited + '". Type your name, then join in.' : place ? 'Friends who use the same party name, or open your link, land in your game. Up to 8 can play.' : NOTE; };
+  if (invited) $('party').value = invited; if (place) { welcome(); $('party').addEventListener('input', welcome); }
+  const address = code => { if (place) place.set(code); };
+  let copied = 0;
+  async function copy(t) {
+    try { await navigator.clipboard.writeText(t); return true; } catch (e) { /* the old way */ }
+    const a = document.createElement('textarea'); a.value = t; a.readOnly = true; a.style.cssText = 'position:fixed;left:0;top:0;opacity:0;font-size:16px;user-select:text;-webkit-user-select:text'; body.append(a); a.select(); a.setSelectionRange(0, t.length); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* no */ } a.remove(); return ok;
+  }
+  $('icopy').addEventListener('click', async () => { if (!party) return; sound.ui('click'); if (await copy(place.link(party.code))) { $('icopy').textContent = 'Copied'; copied = now() + 2.5; } else toast("Your browser didn't let me copy it. Copy it from the address bar instead.", 6); });
+  $('ishare').addEventListener('click', () => { if (party) navigator.share({ title: 'Borrowed Light', text: 'Play Borrowed Light with me', url: place.link(party.code) }).catch(() => { /* they changed their mind */ }); });
+  function invite() { const on = !!(place && party && party.line && !party.watch); $('invite').hidden = !on; if (on) { $('ilink').textContent = place.show(party.code); $('ishare').hidden = !navigator.share; } }
+
   $('join').addEventListener('submit', e => { e.preventDefault(); enter(true); });
   $('solo').addEventListener('click', () => enter(false)); $('watch').addEventListener('click', () => watch());
 
@@ -44,7 +58,7 @@
 
   // ---- watching the bots ----
   let bots = null, slow = false;
-  function watch() { if (joining) return; sound.unlock(); sound.ui('click'); party = new BL.Party(null, 'Sol', 'main', now, hear); party.watch = true; show('lobby'); lobby(); }
+  function watch() { if (joining) return; sound.unlock(); sound.ui('click'); party = new BL.Party(null, 'Sol', 'main', now, hear); party.watch = true; address(''); show('lobby'); lobby(); }
   function takeOver() { if (!party || !party.watch) return; party.watch = false; bots = null; show('game'); hudKey = ''; toast(touch ? 'Your turn. Swap changes between the two heroes.' : 'Your turn. Tab swaps between the two heroes.', 5); }
 
   async function enter(online) {
@@ -54,13 +68,13 @@
     if (online) {
       $('play').textContent = 'Joining...';
       try { line = await Promise.race([BL.connect(code), new Promise(r => setTimeout(r, 15000, null))]); } catch (e) { line = null; }
-      $('play').textContent = 'Play with friends';
+      $('play').textContent = playText();
       if (!line) { joining = false; $('tnote').textContent = BL.why || (root.BL_SERVER ? "Online play couldn't connect. Check your internet connection, then try again. You can still play alone." : "Online play couldn't connect here. Check your internet connection, then try again. You can still play alone."); return; }
     }
     joining = false;
-    party = new BL.Party(line, name, code, now, hear); show('lobby'); lobby();
+    party = new BL.Party(line, name, code, now, hear); address(line ? code : ''); show('lobby'); lobby();
   }
-  function leave(why) { if (party) party.close(); party = null; show('title'); if (why) toast(why, 6); }
+  function leave(why) { if (party) party.close(); party = null; address(''); show('title'); if (why) toast(why, 6); }
 
   function hear(kind, d) {
     if (kind === 'run' && party && party.watch && d.l >= 0 && !BL.DEMO[d.l]) { let k = d.l + 1; while (k < BL.LEVELS.length && !BL.DEMO[k]) k++; party.start(k < BL.LEVELS.length ? k : -1); return; }
@@ -84,7 +98,7 @@
       BL.LEVELS.forEach((L, k) => { if (L.world !== i || party.watch && !BL.DEMO[k]) return; const b = document.createElement('button'); b.dataset.k = k; b.textContent = 'Level ' + (k + 1) + ', ' + L.name + (done[k] ? ', done' : ''); b.addEventListener('click', () => { sound.unlock(); sound.ui('click'); party.start(k); }); s.append(b); });
     });
     if (party.game) UI.world = party.game.world; else if (!lobby.once) { lobby.once = true; let k = 0; while (done[k] && k < BL.LEVELS.length - 1) k++; UI.world = BL.LEVELS[k].world; }
-    folkKey = '';
+    folkKey = ''; invite();
   }
   const stars = s => [0, 1, 2].map(i => s >> i & 1 ? '\u2605' : '\u2606').join('');
   let folkKey = '';
@@ -96,6 +110,7 @@
     $('lnote').textContent = party.watch ? 'Pick a level and two bots, Sol and Luna, show you the way through it. You can take over whenever you like.' : !party.line ? 'You play two heroes and swap between them. Pick a level.'
       : !party.settled ? 'Looking for your friends...'
       : m.length > 1 ? 'Anyone can pick a level, and everyone goes there together.'
+      : place ? 'Send this link to your friends. Whoever opens it lands in this party, even halfway through a level.'
       : 'Friends appear here when they open this page and join the party "' + party.code + '". Pick a level now if you like: they can join halfway.';
   }
 
@@ -201,6 +216,7 @@
     if (Math.abs(dt - BL.DT) < .002) dt = BL.DT; // one step a frame on an ordinary screen, so motion is even
     if (!$('toast').hidden && t > toastT) $('toast').hidden = true;
     if (!$('banner').hidden && (t > bannerT || screen !== 'game')) $('banner').hidden = true;
+    if (copied && t > copied) { copied = 0; $('icopy').textContent = 'Copy link'; }
     if (downAt > 0 && t - downAt > 2) { downAt = -1; toast('Connection lost, trying again...', 6); }
     if (party) { party.before(dt); }
     if (party && screen === 'lobby') folk();
@@ -232,4 +248,5 @@
   setInterval(() => { if (document.hidden && party) { party.before(0); party.after(); } }, 1000);
   BL.app = { get party() { return party; }, get bots() { return bots; }, watch, takeOver, get screen() { return screen; }, enter, frame, held, pulse, act, leave };
   show('title'); if (!root.BL_MANUAL) loop();
+  if (invited && store.get('name', '').trim()) enter(true); // they've played before: straight in
 })(typeof globalThis !== 'undefined' ? globalThis : this);
