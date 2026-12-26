@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Borrowed Light</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="preload" href="fonts/outfit.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Outfit;src:url(fonts/outfit.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#171330;color:#f8f6ff;font:500 16px/1.4 Outfit,"Avenir Next","Segoe UI",system-ui,sans-serif;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+/* What people see is painted on the canvas by ui.js. These stay in place, see-through, for fingers, keys and screen readers. */
+#skin,#skin *{color:transparent}
+#skin :is(h1,h2,h3,p,span,b,label,kbd,i){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+#skin button{position:fixed;left:-999px;background:none;border:0;padding:0;font-size:1px;overflow:hidden;cursor:pointer;outline:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#skin #pad button{touch-action:none}
+#skin input{position:fixed;left:-999px;background:none;border:0;outline:0;color:#f8f6ff;caret-color:#ffc65c;font:600 18px Outfit,"Avenir Next","Segoe UI",system-ui,sans-serif;padding:0 16px;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+#skin input::placeholder{color:#f8f6ff80}
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="The game"></canvas>
+
+<div id="skin">
+<main id="title">
+  <h1>Borrowed Light</h1>
+  <p id="tsub">You can only stand on what a friend lights up. Your own light never holds you.</p>
+  <form id="join" autocomplete="off">
+    <label for="name" id="lname">Your name</label><input id="name" maxlength="14" placeholder="Lantern" autocapitalize="words" spellcheck="false">
+    <label for="party" id="lparty">Party name</label><input id="party" maxlength="12" value="main" autocapitalize="none" spellcheck="false">
+    <button id="play">Play with friends</button>
+    <button id="watch" type="button">Watch bots</button>
+    <button id="solo" type="button">Play alone</button>
+    <p id="tnote">Friends who open this page and use the same party name land in your game. Up to 8 can play.</p>
+  </form>
+  <button id="tcred" type="button">Credits</button>
+  <section id="credits" hidden aria-label="Credits"><p id="ctext"></p><button id="cclose" type="button">Close</button></section>
+</main>
+<section id="lobby" hidden>
+  <h2 id="lhead">Your party</h2><button id="lleave">Leave</button>
+  <div id="folk"></div><p id="lnote"></p>
+  <button id="wprev">World before</button><button id="wnext">Next world</button>
+  <div id="worlds"></div>
+</section>
+<div id="hud" hidden><button id="mbtn">Menu</button><span id="where"></span><span id="sparks"></span><span id="home"></span></div>
+<div id="pad" hidden>
+  <button id="bl" aria-label="Left"></button><button id="br" aria-label="Right"></button><button id="be">Say something</button><button id="bs">Swap lanterns</button>
+  <button id="bh">Hide your light</button><button id="bf">Flare</button><button id="bj">Jump</button>
+</div>
+<div id="show" hidden><p id="tell" aria-live="polite"></p><button id="take">Play from here</button><button id="slow">Slower</button><button id="skip">Next level</button></div>
+<div id="says" hidden></div>
+<div id="banner" hidden aria-live="polite"><b id="bnum"></b><span id="bname"></span></div>
+<div id="menu" role="dialog" aria-label="Menu" hidden>
+  <button id="mgo">Keep playing</button><button id="mback">Last lantern post</button><button id="mre">Restart for everyone</button><button id="mlv">Choose a level</button><button id="msnd">Sound: on</button><button id="mleave">Leave the party</button>
+  <p id="keys">Move with A and D or the arrows, jump with Space. E flares, Q hides your light, Tab swaps, R goes back to the last lantern post.</p>
+</div>
+<div id="won" role="dialog" aria-label="Level finished" hidden><h2 id="wonHead"></h2><p id="wonText"></p><button id="wonNext">Next level</button></div>
+<div id="toast" role="status" hidden></div>
+</div>
+
+
+<script>window.BL_SERVER=true</script>
+<script src="core.js"></script>
+<script src="levels-a.js"></script>
+<script src="levels-b.js"></script>
+<script src="levels-c.js"></script>
+<script src="levels-d.js"></script>
+<script src="levels-e.js"></script>
+<script src="levels-f.js"></script>
+<script src="levels-g.js"></script>
+<script src="levels-h.js"></script>
+<script src="levels-i.js"></script>
+<script src="levels-j.js"></script>
+<script src="art.js"></script>
+<script src="render.js"></script>
+<script src="ui.js"></script>
+<script src="audio.js"></script>
+<script src="demo.js"></script>
+<script src="bots.js"></script>
+<script src="rtc.js"></script>
+<script src="line-cf.js"></script>
+<script src="net.js"></script>
+<script src="party.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
