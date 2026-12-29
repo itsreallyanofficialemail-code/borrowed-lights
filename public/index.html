@@ -21,6 +21,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2e44ff;color:#f8f6ff;
 #skin #pad button{touch-action:none}
 #skin input{position:fixed;left:-999px;background:none;border:0;outline:0;color:#0b0b0c;caret-color:#2e44ff;font:700 18px Bricolage,"Avenir Next","Segoe UI",system-ui,sans-serif;padding:0 14px;user-select:text;-webkit-user-select:text;touch-action:manipulation}
 #skin input::placeholder{color:#0b0b0c70}
+/* the settings page, in the game's own paper and stickers (kit/settings.css has the rest) */
+#set{--st-font:Bricolage,"Avenir Next",system-ui,sans-serif;--st-title:"Bricolage Big",Bricolage,sans-serif;--st-nfont:Bricolage,sans-serif;--st-size:17px;--st-name:20px;--st-ink:#0b0b0c;--st-soft:#4b4b58;--st-back:#2e44ffd9;--st-card:#fff;--st-key:#fffdf6;--st-edge:inset 0 0 0 2.5px #0b0b0c;--st-on:#ffd84a;--st-onink:#0b0b0c;--st-onedge:inset 0 0 0 2.5px #0b0b0c,0 3px 0 #0b0b0c;--st-r:16px;--st-kr:10px;--st-off:#d9d9e6;--st-knob:#0b0b0c;--st-knobon:#0b0b0c;--st-go:#ff6b47;--st-goink:#0b0b0c;--st-goedge:inset 0 0 0 2.5px #0b0b0c,0 5px 0 #0b0b0c;-webkit-user-select:none;user-select:none}
+#set .st-box{background:#ff9acd;border-radius:24px;box-shadow:0 0 0 3px #0b0b0c,0 9px 0 3px #0b0b0c}
+#set h2{letter-spacing:-.035em;font-size:clamp(34px,6vmin,52px)}
+#set .st-row{box-shadow:inset 0 0 0 2.5px #0b0b0c,0 5px 0 #0b0b0c;padding-bottom:16px}
+#set .st-list{gap:16px;padding:6px 24px 18px;touch-action:pan-y}
+#set .st-name{font-weight:800}
+@media (max-width:680px){#set .st-list{padding:6px 14px 14px;gap:13px}}
 </style>
 </head>
 <body>
@@ -38,11 +46,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2e44ff;color:#f8f6ff;
     <button id="solo" type="button">Play alone</button>
     <p id="tnote">Friends who open this page and use the same party name land in your game. Up to 8 can play.</p>
   </form>
-  <button id="tcred" type="button">Credits</button>
+  <button id="tcred" type="button">Credits</button><button id="tset" type="button" aria-label="Settings" hidden></button>
   <section id="credits" hidden aria-label="Credits"><p id="ctext"></p><button id="cclose" type="button">Close</button></section>
 </main>
 <section id="lobby" hidden>
-  <h2 id="lhead">Your party</h2><button id="lleave">Leave</button>
+  <h2 id="lhead">Your party</h2><button id="lleave">Leave</button><button id="lset" aria-label="Settings" hidden></button>
   <div id="folk"></div><p id="lnote"></p>
   <div id="invite" hidden><span id="ilink"></span><button id="icopy">Copy link</button><button id="ishare" hidden>Share</button></div>
   <button id="wprev">World before</button><button id="wnext">Next world</button>
@@ -57,7 +65,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2e44ff;color:#f8f6ff;
 <div id="says" hidden></div>
 <div id="banner" hidden aria-live="polite"><b id="bnum"></b><span id="bname"></span></div>
 <div id="menu" role="dialog" aria-label="Menu" hidden>
-  <button id="mgo">Keep playing</button><button id="mback">Last lantern post</button><button id="mre">Restart for everyone</button><button id="mlv">Choose a level</button><button id="msnd">Sound: on</button><button id="mleave">Leave the party</button>
+  <button id="mgo">Keep playing</button><button id="mback">Last lantern post</button><button id="mre">Restart for everyone</button><button id="mlv">Choose a level</button><button id="msnd">Sound: on</button><button id="mleave">Leave the party</button><button id="mset" aria-label="Settings" hidden></button>
   <p id="keys">Move with A and D or the arrows, jump with Space. E flares, Q hides your light, Tab swaps, R goes back to the last lantern post.</p>
 </div>
 <div id="won" role="dialog" aria-label="Level finished" hidden><h2 id="wonHead"></h2><p id="wonText"></p><button id="wonNext">Next level</button></div>

@@ -6,7 +6,8 @@
   const now = () => performance.now() / 1000;
   const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem('borrowed-light.' + k)); return v ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('borrowed-light.' + k, JSON.stringify(v)); } catch (e) { /* private window */ } } };
   const calmQ = root.matchMedia ? root.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
-  const cv = $('stage'), paint = new BL.Render(cv), sound = BL.Audio;
+  const cv = $('stage'), paint = new BL.Render(cv), sound = BL.Audio; let settings = null; // the page for them, once it's loaded
+
   UI.paint = paint; let party = null, screen = 'title', done = store.get('done', {}), joining = false;
 
   // ---- sizes ----
@@ -72,7 +73,7 @@
       if (!line) { joining = false; $('tnote').textContent = BL.why || (root.BL_SERVER ? "Online play couldn't connect. Check your internet connection, then try again. You can still play alone." : "Online play couldn't connect here. Check your internet connection, then try again. You can still play alone."); return; }
     }
     joining = false;
-    party = new BL.Party(line, name, code, now, hear); address(line ? code : ''); show('lobby'); lobby();
+    party = new BL.Party(line, name, code, now, hear); if (settings) party.want = mine0(); address(line ? code : ''); show('lobby'); lobby();
   }
   function leave(why) { if (party) party.close(); party = null; address(''); show('title'); if (why) toast(why, 6); }
 
@@ -95,7 +96,7 @@
     const w = $('worlds'); w.textContent = ''; UI.done = done; const count = Math.max(...BL.LEVELS.map(L => L.world)) + 1;
     WORLDS.slice(0, count).forEach((name, i) => {
       const s = document.createElement('div'), h = document.createElement('h3'); h.textContent = name; s.append(h); w.append(s);
-      BL.LEVELS.forEach((L, k) => { if (L.world !== i || party.watch && !BL.DEMO[k]) return; const b = document.createElement('button'); b.dataset.k = k; b.textContent = 'Level ' + (k + 1) + ', ' + L.name + (done[k] ? ', done' : ''); b.addEventListener('click', () => { sound.unlock(); sound.ui('click'); party.start(k); }); s.append(b); });
+      BL.LEVELS.forEach((L, k) => { if (L.world !== i || party.watch && !BL.DEMO[k]) return; const b = document.createElement('button'); b.dataset.k = k; b.textContent = 'Level ' + (k + 1) + ', ' + L.name + (done[k] ? ', done' : ''); b.addEventListener('click', () => { sound.unlock(); sound.ui('click'); go(k); }); s.append(b); });
     });
     if (party.game) UI.world = party.game.world; else if (!lobby.once) { lobby.once = true; let k = 0; while (done[k] && k < BL.LEVELS.length - 1) k++; UI.world = BL.LEVELS[k].world; }
     folkKey = ''; invite();
@@ -103,13 +104,13 @@
   const stars = s => [0, 1, 2].map(i => s >> i & 1 ? '\u2605' : '\u2606').join('');
   let folkKey = '';
   function folk() {
-    const m = party.members(), key = m.map(p => p.id + p.slot + p.name + p.awake).join() + party.settled;
+    const m = party.members(), key = m.map(p => p.id + p.slot + p.name + p.awake).join() + party.settled + party.want[5] + party.leader().id;
     if (key === folkKey) return; folkKey = key;
     const f = $('folk'); f.textContent = ''; for (const p of m) { const t = document.createElement('span'); t.textContent = p.name + (p.me ? ' (you)' : ''); f.append(t); }
     $('lhead').textContent = party.watch ? 'Watch the bots' : !party.line ? 'Playing alone' : m.length > 1 ? 'Your party: ' + m.length + ' of 8' : 'Your party';
     $('lnote').textContent = party.watch ? 'Pick a level and two bots, Sol and Luna, show you the way through it. You can take over whenever you like.' : !party.line ? 'You play two heroes and swap between them. Pick a level.'
       : !party.settled ? 'Looking for your friends...'
-      : m.length > 1 ? 'Anyone can pick a level, and everyone goes there together.'
+      : m.length > 1 ? BL.SET.pick[party.want[5]] ? (party.leading() ? 'You pick' : party.leader().name + ' picks') + ' the level, and everyone goes there together.' : 'Anyone can pick a level, and everyone goes there together.'
       : place ? 'Send this link to your friends. Whoever opens it lands in this party, even halfway through a level.'
       : 'Friends appear here when they open this page and join the party "' + party.code + '". Pick a level now if you like: they can join halfway.';
   }
@@ -124,7 +125,9 @@
     $('wonNext').textContent = last ? 'Back to the levels' : 'Next level';
     $('menu').hidden = true; $('won').hidden = false; release();
   }
-  $('wonNext').addEventListener('click', () => { if (party && party.game) party.start(party.game.index + 1 < BL.LEVELS.length ? party.game.index + 1 : -1); });
+  // Off to a level (-1: the list of them), unless picking is the host's.
+  function go(l) { if (party.line && BL.SET.pick[party.want[5]] && !party.leading()) return toast(party.leader().name + ' picks the levels'); party.start(l); }
+  $('wonNext').addEventListener('click', () => { if (party && party.game) go(party.game.index + 1 < BL.LEVELS.length ? party.game.index + 1 : -1); });
 
   $('take').addEventListener('click', () => takeOver());
   $('slow').addEventListener('click', () => { slow = !slow; $('slow').textContent = slow ? 'Normal speed' : 'Slower'; });
@@ -134,11 +137,26 @@
   const menu = open => { $('menu').hidden = !open; if (open) release(); };
   $('mbtn').addEventListener('click', () => menu(true)); $('mgo').addEventListener('click', () => menu(false));
   $('mback').addEventListener('click', () => { if (!party.watch) pulse.re = true; menu(false); });
-  $('mre').addEventListener('click', () => party.start(party.run.l));
-  $('mlv').addEventListener('click', () => party.start(-1));
+  $('mre').addEventListener('click', () => go(party.run.l));
+  $('mlv').addEventListener('click', () => go(-1));
   $('mleave').addEventListener('click', () => leave()); $('lleave').addEventListener('click', () => leave());
   const mute = b => { sound.setMuted(b); store.set('muted', b); UI.muted = b; $('msnd').textContent = 'Sound: ' + (b ? 'off' : 'on'); };
   $('msnd').addEventListener('click', () => mute(!sound.muted)); mute(!!store.get('muted', false));
+
+  // ---- settings ----
+  // The leader's count for everybody, from the next level on. What this player likes is kept here, as places in BL.SET's lists.
+  const mine0 = () => BL.setting(store.get('settings', null)) || BL.USUAL.slice(), wants = () => party ? party.want : mine0(), NAMES = Object.keys(BL.SET);
+  import(BL.KIT || './kit/settings.js').then(K => {
+    const at = (id, name, icon, say) => ({ id, name, icon, pick: BL.SET[id].map((_, i) => i), def: BL.USUAL[NAMES.indexOf(id)], say: i => say[i] });
+    const t = K.table([at('light', 'Your light', 'light', ['Usual', 'Big', 'Huge']), at('flare', 'Next flare after', 'rocket', ['2 s', '5 s', '10 s']), at('pace', 'Monsters', 'monster', ['Sleepy', 'Usual', 'Quick']), at('pick', 'Who picks the level', 'map', ['Anyone', 'The host']),
+      { id: 'posts', name: 'Lantern posts', icon: 'lantern', on: true }, { id: 'fate', name: 'One falls, all fall', icon: 'skull', on: false }]);
+    const to = a => t.clean({ light: a[0], flare: a[1], pace: a[2], posts: !a[3], fate: !!a[4], pick: a[5] }), from = v => [v.light, v.flare, v.pace, v.posts ? 0 : 1, v.fate ? 1 : 0, v.pick];
+    settings = K.page({ table: t, mine: () => !party || !party.line || party.leading(), who: () => party ? party.leader().name : '', get: () => to(wants()), dirty: () => !!(party && party.game && !party.watch && wants().slice(0, 5).join() !== (party.run.cf || BL.USUAL).slice(0, 5).join()), later: 'Next level', go: 'Restart now',
+      set(cf) { const a = from(t.all(cf)); store.set('settings', a); if (party) { party.want = a; party.touch(); party.sentAt = 0; } }, start() { $('menu').hidden = true; party.start(party.run.l); }, sound: () => sound.ui('click'), moved: open => { if (open) release(); } });
+    if (party && party.others.size === 0) party.want = mine0();
+    for (const id of ['tset', 'lset', 'mset']) { $(id).hidden = false; $(id).addEventListener('click', () => { sound.unlock(); settings.show(); }); }
+    if (/[?&]settings=1/.test(root.location.search)) setTimeout(settings.show, 900);
+  }).catch(() => { /* an old browser: everything as usual */ });
 
   // ---- controls ----
   const held = { l: 0, r: 0, j: 0 }, pulse = { flare: false, hood: false, re: false }, down = {};
@@ -154,7 +172,7 @@
   const TAP = { KeyE: 'flare', ShiftLeft: 'flare', ShiftRight: 'flare', KeyQ: 'hood', KeyS: 'hood', ArrowDown: 'hood', Tab: 'swap', KeyX: 'swap', KeyR: 're' };
   root.addEventListener('keydown', e => {
     sound.unlock();
-    if (screen !== 'game' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (screen !== 'game' || settings && settings.open || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Escape' || e.code === 'KeyP') { menu($('menu').hidden); e.preventDefault(); return; }
     if (!$('menu').hidden || !$('won').hidden) return;
     if (touch) { touch = false; mode(); }
@@ -219,10 +237,10 @@
     if (copied && t > copied) { copied = 0; $('icopy').textContent = 'Copy link'; }
     if (downAt > 0 && t - downAt > 2) { downAt = -1; toast('Connection lost, trying again...', 6); }
     if (party) { party.before(dt); }
-    if (party && screen === 'lobby') folk();
+    if (party && screen === 'lobby') folk(); if (settings) settings.tick();
     if (party && screen === 'game' && party.game) {
       gamepad();
-      const g = party.game, idle = !$('menu').hidden;
+      const g = party.game, idle = !$('menu').hidden || !!(settings && settings.open);
       acc = Math.min(acc + dt * (bots ? slow ? .45 : .85 : 1), .12);
       while (acc >= BL.DT - 1e-6) {
         acc -= BL.DT;

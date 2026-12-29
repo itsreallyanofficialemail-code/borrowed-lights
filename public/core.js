@@ -4,8 +4,9 @@
   'use strict';
   const W = 0.62, H = 0.88, RUN = 6.2, GRAV = 34, JUMP = 12.65, BOUNCE = 17.8, VMAX = 16;
   let R = 3.1, FLARE_R = 6.4, GRACE = 0.3, SHY = 0, CR = 3;
-  const FLARE_T = 2.6, FLARE_CD = 5, BURN = 8, BURN_R = 4.3;
+  const FLARE_T = 2.6, BURN = 8, BURN_R = 4.3;
   const DT = 1 / 60;
+  let FLARE_CD = 5, PACE = 1, POSTS = true, FATE = false; // these can be set, see tune()
   const PLATES = 'abcd', DOORS = 'ABCD';
   const LINK = 9.1, SMOKE = 4, CRUMBLE = .7, MEND = 3, OUT = 1.1, IN = 1.5, WARN = .35;
   // Monsters. Half width and height of the body; then how each kind behaves (tiles, tiles/s, seconds).
@@ -189,6 +190,7 @@
       return dx < AI[m.k].see && dy > -.6 && dy < (p.ground ? 1.5 : 2.7) && this.clear(m.x, m.y - .4, p.x, m.y - .4);
     }
     monsters() {
+      const DT = PACE / 60; // their clock runs faster or slower than everybody else's
       const L = this.L, B = L.boss; this.waves.length = 0; if (!this.mon.length) return;
       if (!this.follow) for (const m of this.mon) {
         const d = L.monsters[m.i], A = AI[m.k], boss = m.k === 'boss';
@@ -244,6 +246,7 @@
       if (e >= 0) for (const dir of [-1, 1]) { const x = m.x + dir * (.9 + WAVE_V * e); if (x > B.lo && x < B.hi + 1) this.waves.push({ x, y: m.y, dir, t: e }); }
     }
     bossy(m, d, A, aim, lit) {
+      const DT = PACE / 60;
       const crew = this.mon.filter(q => this.L.monsters[q.i].raised && q.st !== 'dead').length, dx = aim ? aim.x - m.x : 0, dy = aim ? m.y - aim.y : 9;
       if (m.st === 'rise') { if (m.t >= 1.3) this.turn(m, 'idle'); }
       else if (m.st === 'hit') { if (m.t >= 1.2) this.turn(m, 'chase'); }
@@ -310,7 +313,7 @@
       for (const p of this.players) {
         if (p.dead > 0) continue;
         if (p.local) {
-          for (let i = p.ci + 1; i < L.checks.length; i++) { const c = L.checks[i]; if (Math.abs(p.x - c.x) < .9 && Math.abs(p.y - c.y) < 1.6) { p.ci = i; this.say('touch', p); } }
+          if (POSTS) for (let i = p.ci + 1; i < L.checks.length; i++) { const c = L.checks[i]; if (Math.abs(p.x - c.x) < .9 && Math.abs(p.y - c.y) < 1.6) { p.ci = i; this.say('touch', p); } }
           for (let i = 0; i < L.sparks.length; i++) { const s = L.sparks[i]; if (!(this.sp >> i & 1) && Math.abs(p.x - s.x) < .75 && Math.abs(p.y - .45 - (s.y - .5)) < .85) { this.sp |= 1 << i; this.say('spark', p); } }
           for (let i = 0; i < L.braziers.length; i++) {
             const b = L.braziers[i]; if (L.boss && this.t - this.hitT < SMOKE && L.boss.fires.includes(i)) continue; // still smoking
@@ -330,10 +333,13 @@
       if (this.homeT > .5 && !this.done) { this.done = true; this.say('win', this.players[0]); }
     }
 
+    // One falls, all fall, if they play it that way.
+    together(p) { if (FATE && !this.done) for (const q of this.players) if (q !== p && q.local && !q.home) this.kill(q, 'back'); }
     kill(p, why) {
       if (p.dead > 0) return;
       p.dead = why === 'back' ? .35 : .85; p.deaths += why === 'back' ? 0 : 1;
       p.why = why; p.vx = p.vy = 0; p.ride = null; p.flare = 0; this.say(why === 'back' ? 'back' : 'die', p, { why });
+      if (why !== 'back') this.together(p);
     }
 
     move(p, i) {
@@ -459,9 +465,14 @@
     }
   }
 
+  // What a party can set before a level, as places in these lists. No choice shuts a level: the way through all of them was
+  // walked with the big and the huge light and without any posts too.
+  const SET = { light: [1, 1.35, 1.8], flare: [2, 5, 10], pace: [.65, 1, 1.4], posts: [true, false], fate: [false, true], pick: [false, true] }, KEYS = Object.keys(SET), USUAL = [0, 1, 1, 0, 0, 0];
+  const setting = a => Array.isArray(a) && a.length === KEYS.length && a.every((v, i) => Number.isInteger(v) && v >= 0 && v < SET[KEYS[i]].length) ? a.slice() : null;
+  function tune(a) { a = setting(a) || USUAL; const v = {}; KEYS.forEach((k, i) => { v[k] = SET[k][a[i]]; }); R = 3.1 * v.light; FLARE_R = 6.4 * (v.light > 1 ? .4 + v.light * .6 : 1); FLARE_CD = v.flare; PACE = v.pace; POSTS = v.posts; FATE = v.fate; Object.assign(root.BL, { R, FLARE_R, FLARE_CD }); }
   const LEVELS = [];
   const addLevels = (world, defs) => { for (const d of defs) { d.world = world; LEVELS.push(d); } };
   // The level checker plays with a little less light than people get, so nothing hangs on a hair.
   const tight = (on = true) => { [R, FLARE_R, GRACE, SHY, CR] = on ? [2.9, 6.1, .1, .4, 2.8] : [3.1, 6.4, .3, 0, 3]; };
-  root.BL = Object.assign(root.BL || {}, { LEVELS, addLevels, tight, W, H, R, FLARE_R, FLARE_T, FLARE_CD, BURN, BURN_R, DT, BODY, STATES, CRYSTAL_R: 3, SMOKE, build, Game });
+  root.BL = Object.assign(root.BL || {}, { LEVELS, addLevels, tight, SET, USUAL, setting, tune, W, H, R, FLARE_R, FLARE_T, FLARE_CD, BURN, BURN_R, DT, BODY, STATES, CRYSTAL_R: 3, SMOKE, build, Game });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

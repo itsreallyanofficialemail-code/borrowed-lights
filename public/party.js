@@ -13,7 +13,8 @@
     constructor(line, name, code, now, on) {
       this.line = line; this.name = name; this.code = code; this.now = now; this.on = on;
       this.id = line ? line.id : 'me'; this.jt = Date.now(); this.slot = 0; this.seq = 0; this.sentAt = 0;
-      this.others = new Map(); this.run = { r: 0, by: '', l: -1 }; this.game = null; this.emotes = new Map(); this.em = [0, 0];
+      this.others = new Map(); this.run = { r: 0, by: '', l: -1 }; this.want = BL.USUAL.slice(); // the settings for the next level: the leader's count, and a run keeps the ones it began with
+       this.game = null; this.emotes = new Map(); this.em = [0, 0];
       this.twin = false; this.active = 'me'; this.lastInput = now(); this.hidden = false; this.doneAt = 0; this.lag = [];
       this.settled = !line; this.t0 = now();
       if (line) {
@@ -46,8 +47,9 @@
       o.s = s;
       o.off = Math.min(o.off + .0004, lag); o.jit = Math.max(o.jit * .985, Math.min(.25, lag - o.off));
       if (o.fresh !== false) { o.fresh = false; if (this.settled) this.on('join', o); }
-      const run = d.r && { r: num(d.r[0], 0, 1e6, 0) | 0, by: str(d.r[1], 64), l: num(d.r[2], -1, BL.LEVELS.length - 1, -1) | 0 };
+      const run = d.r && { r: num(d.r[0], 0, 1e6, 0) | 0, by: str(d.r[1], 64), l: num(d.r[2], -1, BL.LEVELS.length - 1, -1) | 0, cf: BL.setting(d.rc) || BL.USUAL };
       if (run) { o.run = run; if (run.r > this.run.r || run.r === this.run.r && run.by > this.run.by) this.adopt(run, num(d.c, 0, 1e8, 0) / 1000); }
+      if (d.cf && this.leader() === o) this.want = BL.setting(d.cf) || this.want;
       if (!this.sameRun(o)) { o.buf = []; return; }
       o.buf.push({ s, x: num(d.x, -5, 500, 0), y: num(d.y, -20, 60, 0), vx: num(d.vx, -9, 9, 0), vy: num(d.vy, -20, 20, 0), mo: this.game && Array.isArray(d.mo) ? this.beastly(d.mo) : null });
       if (o.buf.length > 14) o.buf.shift();
@@ -76,9 +78,9 @@
     }
 
     // ---- levels ----
-    start(l) { this.adopt({ r: this.run.r + 1, by: this.id, l }, 0); this.sentAt = 0; this.send(); }
+    start(l) { this.adopt({ r: this.run.r + 1, by: this.id, l, cf: this.watch ? BL.USUAL : this.want.slice() }, 0); this.sentAt = 0; this.send(); }
     adopt(run, t) {
-      this.run = run; this.doneAt = 0; this.lag = []; this.active = 'me'; this.twin = false;
+      this.run = run; this.doneAt = 0; this.lag = []; this.active = 'me'; this.twin = false; BL.tune(run.cf);
       if (run.l < 0) { this.game = null; this.on('run', run); return; }
       const def = BL.LEVELS[run.l], g = this.game = new BL.Game(BL.build(def));
       g.world = def.world; g.t = t; g.index = run.l; g.falls = 0;
@@ -172,7 +174,7 @@
       p.x = x; p.y = y; p.vx = a.vx; p.vy = a.vy; p.face = d.f === -1 ? -1 : 1; p.ground = d.g === 1; p.ride = null;
       p.team = o.slot % 2; p.slot = o.slot; p.name = o.name; p.awake = !!o.awake; p.ci = num(d.ci, -1, 60, -1) | 0; p.deaths = num(d.n, 0, 9999, 0) | 0;
       const w = o.was, dead = num(d.d, 0, 2, 0), hood = d.h === 1, fl = d.l > 0, g = this.game;
-      if (dead > 0 && !(w.dead > 0)) g.say(d.w === 'back' ? 'back' : 'die', p, { why: str(d.w, 6) });
+      if (dead > 0 && !(w.dead > 0)) { g.say(d.w === 'back' ? 'back' : 'die', p, { why: str(d.w, 6) }); if (d.w !== 'back' && w.seen) g.together(p); }
       if (!dead && w.dead > 0) g.say('spawn', p);
       if (hood !== !!w.hood && w.seen) g.say(hood ? 'hood' : 'unhood', p);
       if (fl && !w.fl) g.say('flare', p);
@@ -200,7 +202,7 @@
       if (!this.line || !this.id) return;
       const now = this.now(), g = this.game, m = this.me;
       this.sentAt = now;
-      const d = { v: 1, p: this.code, q: ++this.seq, jt: this.jt, nm: this.name, sl: this.slot, s: Math.round(now * 1000), a: this.asleep() ? 0 : 1, r: [this.run.r, this.run.by, this.run.l] };
+      const d = { v: 1, p: this.code, q: ++this.seq, jt: this.jt, nm: this.name, sl: this.slot, s: Math.round(now * 1000), a: this.asleep() ? 0 : 1, r: [this.run.r, this.run.by, this.run.l], rc: this.run.cf || BL.USUAL, cf: this.want };
       if (g && m) {
         this.sx = m.x; this.sy = m.y; this.sh = m.hood;
         Object.assign(d, { c: Math.round(g.t * 1000), x: r2(m.x), y: r2(m.y), vx: r2(m.vx), vy: r2(m.vy), f: m.face, g: m.ground ? 1 : 0, h: m.hood ? 1 : 0, l: r2(m.flare), d: m.dead > 0 ? r2(m.dead) : 0, w: m.why || '', ci: m.ci, n: m.deaths, sp: g.sp, lt: g.latch ? 1 : 0, ck: g.ck, em: this.em, D: g.done ? 1 : 0 });
